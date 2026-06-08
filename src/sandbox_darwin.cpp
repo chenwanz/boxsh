@@ -679,6 +679,14 @@ SandboxResult sandbox_apply(const SandboxConfig &cfg) {
         return res;
     }
 
+    for (const auto &bm : cfg.bind_mounts) {
+        if (bm.mode == BindMount::Mode::COW) continue;
+        if (bm.src != bm.dst) {
+            res.error = "ro/wr SRC:DST bind remapping is only supported on Linux";
+            return res;
+        }
+    }
+
     // ── 0. Capture CWD before any filesystem mutations ───────────────────
     // Must happen before the COW step: rmdir + clonefile may delete and
     // recreate the overlay directory that IS the process CWD, making

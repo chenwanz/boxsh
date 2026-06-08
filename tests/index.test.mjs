@@ -5,6 +5,7 @@ import './worker-pool.test.mjs';
 import './timeout.test.mjs';
 import './command-timeout.test.mjs';
 import './concurrent.test.mjs';
+import './bind.test.mjs';
 import './overlay.test.mjs';
 import './bind-preflight.test.mjs';
 import './try.test.mjs';
