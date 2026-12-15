@@ -497,6 +497,8 @@ RPC options:
 Sandbox options (applied in both shell mode and RPC mode):
   --sandbox            Enable the sandbox.
   --new-net-ns         Create a new network namespace (loopback only).
+  --tmpfs-size SIZE    Cap each sandbox-owned tmpfs (root base and /tmp) at SIZE,
+                       e.g. 256m (Linux).
   --bind ro:PATH       Expose PATH as a read-only source inside the sandbox.
   --bind ro:SRC:DST    Expose SRC as a read-only source at DST inside the sandbox (Linux).
   --bind wr:PATH       Expose PATH read-write inside the sandbox.
@@ -531,6 +533,7 @@ boxsh --sandbox --bind wr:/data -c 'ls /'
 |---|---|
 | `--sandbox` | Isolated environment; reads are limited to system-maintained directories (`/usr`, `/bin`, `/sbin`, `/System`, `/Library`, `/Applications`, `/opt`, `/dev`, `/private` and its `/var`, `/tmp`, `/etc` aliases) while **writes are only possible through `--bind`** and the sandbox's own scratch directory; current UID mapped as root inside (Linux) |
 | `--new-net-ns` | Loopback-only; outbound network blocked |
+| `--tmpfs-size SIZE` | Cap each sandbox-owned tmpfs (root base and `/tmp`) at SIZE (`k`/`m`/`g` suffix); tmpfs pages count against the caller's memory, so an uncapped `/tmp` can exhaust it (Linux) |
 | `--bind ro:PATH` | Expose a host path as a read-only source inside the sandbox |
 | `--bind ro:SRC:DST` | Expose host SRC as a read-only source at DST inside the sandbox (Linux) |
 | `--bind wr:PATH` | Expose a host path read-write inside the sandbox |

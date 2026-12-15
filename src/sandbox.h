@@ -29,6 +29,12 @@ struct SandboxConfig {
 
     bool new_net_ns = false; // isolate network (loopback only)
 
+    // Linux only: tmpfs "size=" option for the sandbox-owned tmpfs mounts
+    // (the root base and /tmp).  Each mount is capped separately; tmpfs pages
+    // are charged to the caller's memory cgroup, so an unbounded /tmp lets one
+    // command exhaust the host's memory.  Empty keeps the kernel default.
+    std::string tmpfs_size;
+
     // Bind mounts to apply inside the sandbox (in addition to the automatic
     // read-only system mounts that sandbox_apply() always sets up).
     std::vector<BindMount> bind_mounts;

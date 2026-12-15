@@ -72,6 +72,10 @@ void print_usage(const char *prog) {
         "                 selected /etc files) automatically mounted.  Everything else\n"
         "                 is hidden unless explicitly exposed with --bind.\n"
         "  --new-net-ns   Create a new network namespace (disables outbound network).\n"
+        "  --tmpfs-size SIZE\n"
+        "                 Cap each sandbox-owned tmpfs (the root base and /tmp) at\n"
+        "                 SIZE bytes; k, m and g suffixes are accepted (Linux only,\n"
+        "                 default: kernel default of half the RAM).\n"
         "  --bind ro:PATH       Expose PATH as a read-only source inside the sandbox.\n"
         "  --bind ro:SRC:DST    Expose SRC as a read-only source at DST inside the sandbox.\n"
         "  --bind wr:PATH       Expose PATH read-write inside the sandbox.\n"
@@ -128,6 +132,25 @@ static bool normalize_bind_path(std::string &path) {
 }
 
 // Parse --bind ro:PATH | ro:SRC:DST | wr:PATH | wr:SRC:DST | cow:SRC:DST
+// Accept "<digits>[kKmMgG]" only: the value is spliced into tmpfs mount
+// options, so anything else (commas, '%', nr_* keys) must be rejected here.
+static bool parse_tmpfs_size(const char *arg, std::string &out) {
+    const char *p = arg;
+    unsigned long long value = 0;
+    if (*p < '0' || *p > '9') return false;
+    while (*p >= '0' && *p <= '9') {
+        if (value > (1ULL << 50)) return false;
+        value = value * 10 + (unsigned long long)(*p - '0');
+        ++p;
+    }
+    if (value == 0) return false;
+    if (*p != '\0') {
+        if (std::strchr("kKmMgG", *p) == nullptr || p[1] != '\0') return false;
+    }
+    out = arg;
+    return true;
+}
+
 static bool parse_bind(const char *arg, BindMount &bm) {
     std::string s(arg);
     size_t colon = s.find(':');
@@ -175,6 +198,7 @@ static Cli parse_cli(int argc, char **argv, int &remaining_argc,
         {"max-result-bytes", required_argument, nullptr, 'B'},
         {"sandbox",     no_argument,       nullptr, 'X'},
         {"new-net-ns",  no_argument,       nullptr, 'N'},
+        {"tmpfs-size",  required_argument, nullptr, 'Z'},
         {"bind",        required_argument, nullptr, 'b'},
         {"try",         no_argument,       nullptr, 'y'},
         {"version",     no_argument,       nullptr, 'v'},
@@ -265,6 +289,15 @@ static Cli parse_cli(int argc, char **argv, int &remaining_argc,
         }
         case 'X': cli.sandbox.enabled = true; break;
         case 'N': cli.sandbox.new_net_ns  = true; break;
+        case 'Z':
+            if (!parse_tmpfs_size(optarg, cli.sandbox.tmpfs_size)) {
+                std::fprintf(stderr,
+                    "boxsh: invalid --tmpfs-size argument: %s\n"
+                    "  expected a positive byte count with an optional k, m or g suffix\n",
+                    optarg);
+                std::exit(1);
+            }
+            break;
         case 'b': {
             BindMount bm;
             if (!parse_bind(optarg, bm)) {

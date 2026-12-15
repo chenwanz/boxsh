@@ -574,3 +574,36 @@ describe('profile safety', () => {
     }
   });
 });
+
+// ============================================================================
+// tmpfs size cap (--tmpfs-size)
+// ============================================================================
+
+describe('tmpfs size cap', () => {
+  test('caps the sandbox root and /tmp tmpfs mounts separately', {
+    skip: IS_LINUX ? false : 'Linux-only: macOS has no sandbox tmpfs',
+  }, () => {
+    const r = boxsh(['--sandbox', '--tmpfs-size', '8m', '-c',
+                     'df -k / /tmp | tail -n 2; ' +
+                     'dd if=/dev/zero of=/tmp/fill bs=1M count=16 2>&1; echo "dd=$?"'],
+                    { env: { HOME } });
+
+    assert.equal(r.status, 0, `stderr: ${r.stderr}`);
+    const sizes = r.stdout.split('\n')
+      .filter(line => line.startsWith('tmpfs'))
+      .map(line => Number(line.trim().split(/\s+/)[1]));
+    assert.deepEqual(sizes, [8192, 8192], `df output: ${r.stdout}`);
+    assert.match(r.stdout, /No space left on device/, `dd must hit the cap: ${r.stdout}`);
+    assert.match(r.stdout, /dd=1/, `dd must fail at the cap: ${r.stdout}`);
+  });
+
+  for (const bad of ['0', '10%', '1m,nr_inodes=0', 'abc', '5mb']) {
+    test(`rejects --tmpfs-size ${bad}`, () => {
+      const r = boxsh(['--sandbox', '--tmpfs-size', bad, '-c', 'echo RAN']);
+
+      assert.equal(r.status, 1, `stdout: ${r.stdout}`);
+      assert.doesNotMatch(r.stdout, /RAN/);
+      assert.match(r.stderr, /invalid --tmpfs-size argument/);
+    });
+  }
+});

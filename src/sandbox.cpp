@@ -697,6 +697,11 @@ static std::string path_basename(const std::string &p) {
     return p.substr(pos + 1);
 }
 
+static std::string tmpfs_options(const std::string &base,
+                                 const std::string &size) {
+    return size.empty() ? base : base + ",size=" + size;
+}
+
 // Mount a tmpfs at 'path', creating the directory if needed.
 // 'options' may be empty or a comma-separated mount options string (e.g. "size=128m").
 static bool mount_tmpfs_at(const std::string &path,
@@ -828,6 +833,7 @@ static bool try_bind(const std::string &src, const std::string &new_root,
 // These provide a working environment without exposing writable host paths.
 static bool setup_system_mounts(const std::string &new_root,
                                 bool in_container,
+                                const std::string &tmpfs_size,
                                 std::string &err) {
     // Inside a container the system mounts are pinned explicitly read-only
     // as defense in depth (kernel DAC already protects them — the sandbox is
@@ -899,7 +905,8 @@ static bool setup_system_mounts(const std::string &new_root,
     if (!try_bind("/dev", new_root, err)) return false;
 
     // /tmp — fresh writable tmpfs; never shared with host.
-    if (!mount_tmpfs_at(new_root + "/tmp", "mode=1777", err)) return false;
+    if (!mount_tmpfs_at(new_root + "/tmp", tmpfs_options("mode=1777", tmpfs_size),
+                        err)) return false;
 
     // /run — bind from host so symlink targets under /run (e.g. resolv.conf)
     // resolve correctly inside the sandbox.
@@ -1243,14 +1250,15 @@ SandboxResult sandbox_apply(const SandboxConfig &cfg) {
         res.error = errno_str("mkdir newroot");
         return res;
     }
+    const std::string root_opts = tmpfs_options("mode=0755", cfg.tmpfs_size);
     if (mount("tmpfs", new_root.c_str(), "tmpfs",
-              MS_NOSUID | MS_NODEV, "mode=0755") != 0) {
+              MS_NOSUID | MS_NODEV, root_opts.c_str()) != 0) {
         res.error = errno_str("mount tmpfs newroot");
         return res;
     }
 
     // --- 5. Automatic read-only system mounts ---
-    if (!setup_system_mounts(new_root, in_container, res.error))
+    if (!setup_system_mounts(new_root, in_container, cfg.tmpfs_size, res.error))
         return res;
 
     // --- 6. User-specified RO/RW bind mounts ---
