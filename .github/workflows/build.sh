@@ -55,7 +55,7 @@ if [[ "${HOST_OS}" == "Linux" ]]; then
         # Cross-compilation via clang --target
         docker run -t --rm -v ${CUR}:${CUR} fibjs/linux-build-env:${BUILD_ARCH} \
             bash -c "cd ${CUR} && \
-                GCC_VER=\$(gcc -dumpversion) && \
+                GCC_VER=\$(ls /usr/lib/gcc-cross/${TARGET} | sort -V | tail -1) && \
                 cmake -B ${BUILD_DIR} \
                     -DCMAKE_BUILD_TYPE=Release \
                     ${VERSION_ARG} \
